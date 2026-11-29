@@ -8,6 +8,7 @@ export const DIR_FORWARD = new Float32Array([0,0,-1]);
 export const WORLD_UP_VECTOR= new Float32Array([0,1,0]);
 
 export const ZEROS = new Float32Array([0, 0, 0]);
+export const ZEROS_4 = new Float32Array([0, 0, 0, 0]);
 
 export const ZEROS_MATRIX = new Float32Array([0, 0, 0, 0
                                             , 0, 0, 0, 0
@@ -130,7 +131,7 @@ export function get_inv_rotation_matrix(quat)
 {
     assert(arguments.length == 1, "Params wrong");
     assert(assert_no_NaN_array(quat), "nan in quat");
-    assert(quat.lenth == 4, "quaternion not big engouh");
+    assert(quat.length == 4, "quaternion not big engouh");
 
     return get_rotation_matrix_from_quat(new Float32Array([-quat[0], -quat[1], -quat[2], quat[3]]));
 };
@@ -189,7 +190,7 @@ export function get_world_matrix_array(position, rot, scale)
   assert(arguments.length == 3);
   assert(assert_no_NaN_array(position));
   assert(assert_no_NaN_array(rot));
-  assert(assert_no_NaN_array(scale));
+  assert(!isNaN(scale));
   
   var transform_matrix = new Float32Array([
       1,0,0,0,

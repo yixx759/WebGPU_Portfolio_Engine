@@ -616,7 +616,8 @@ export class game_object
 
       const f32_rotated_max = new Float32Array(rotated_max);
       // Set half for this object
-      this.set_half(f32_rotated_max);
+      // TO DO: MAKE THIS BETTER LAL USE 4 OR 3
+      this.set_half(new Float32Array([f32_rotated_max[0],f32_rotated_max[1],f32_rotated_max[2]]));
     }
 
     get_matrix()

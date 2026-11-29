@@ -11,8 +11,8 @@ export function makeColliderFromVerts(vertexs)
         maxVals[1] = Math.max(Math.abs(vertexs[i+1]), maxVals[1])
         maxVals[2] = Math.max(Math.abs(vertexs[i+2]), maxVals[2])
     }
-  
-    return new Float32Array([Math.abs(maxVals[0]), Math.abs(maxVals[1]), Math.abs(maxVals[2]), 0]);
+    // TO DO: SHOUDL 0 BE AT END 4 ITEMS?
+    return new Float32Array([Math.abs(maxVals[0]), Math.abs(maxVals[1]), Math.abs(maxVals[2])]);
 }
 
 export function AABB(positionA, halfA, positionB, halfB) {

@@ -168,14 +168,12 @@ async function init() {
   const MODEL_BUNNY_INDEX = await model_parser.add_model_to_array('resources/models/Bunny.obj', model_array);
   const MODEL_WALL_INDEX = await model_parser.add_model_to_array('resources/models/wall.obj', model_array);
 
-  let max_verts = model_parser.get_max_verts(model_array);
+  let total_bytes_of_models = model_parser.total_bytes_of_models(model_array);
 
   const vertexBuffer = device.createBuffer({
-        size: max_verts * AMOUNT_OF_OBJECTS, 
+        size: total_bytes_of_models, 
         usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
       });
-
-  let VERTEX_OFFSET = max_verts;
 
   {  
   let tmp_min = new Float32Array(3);
@@ -183,19 +181,23 @@ async function init() {
   let tmp_pos = new Float32Array(4);
   let tmp_rot = new Float32Array(4);
   
-  for (let i = 0; i < AMOUNT_OF_OBJECTS; i++) 
-    {   
-    const vertex_index = game_object_array[i].get_model_index();
-    console.log("Vertex indes: " + vertex_index)
-    device.queue.writeBuffer(vertexBuffer, VERTEX_OFFSET * i, model_array[vertex_index], 0, model_array[vertex_index].length);
+  for (let i = 0; i < MODEL_WALL_INDEX + 1; i++) 
+  {   
+    device.queue.writeBuffer(vertexBuffer, model_parser.start_index[i], model_array[i], 0, model_array[i].length);
+  }
 
-      if (!LOAD_CURRENT_STATE || !SINGLE_TEST || i < 1)
-      {
-        // TO DO: Get these better include in whatever file type is made
-        game_object_array[i].set_half(makeColliderFromVerts(model_array[vertex_index]));
-        game_object_array[i].update_collider_with_rot(tmp_min, tmp_max, tmp_pos, tmp_rot, helper.ZEROS);
-      }
+  for (let i = 0; i < game_object_array.length; i++)
+  {
+    const vertex_index = game_object_array[i].get_model_index();
+
+    if (!LOAD_CURRENT_STATE || !SINGLE_TEST)
+    {
+      // TO DO: Get these better include in whatever file type is made
+      game_object_array[i].set_half(makeColliderFromVerts(model_array[vertex_index]));
+      game_object_array[i].update_collider_with_rot(tmp_min, tmp_max, tmp_pos, tmp_rot, helper.ZEROS_4);
     }
+  }
+ 
   }
 
   const vertex_buffers = [{
@@ -744,7 +746,7 @@ function render() {
 
     pass_encoder.setBindGroup(0, bindGroupArray[id]);
     pass_encoder.setBindGroup(1, bindGroupTexArray[tex_index]);
-    pass_encoder.setVertexBuffer(0, vertexBuffer, VERTEX_OFFSET * id, model_array[vert_index].byteLength);
+    pass_encoder.setVertexBuffer(0, vertexBuffer, model_parser.start_index[vert_index], model_array[vert_index].byteLength);
     pass_encoder.draw(model_array[vert_index].length / 8);
   }
  
@@ -799,7 +801,7 @@ function assign_matrixs(device, viewMatix, perMatrix, OBJECTS_TO_RENDER, game_ob
     // TO DO: World_Matrix, tmp_pos, tmp_rot add params use temp meory for matrix maybe
     // or just creat one.
     // PRINT INSIDE DIRTY AND OUTSIDE DIRTY Branch
-    let worldMatrix = game_object_array[i].get_world_matrix_array(tmp_World_Matrix, tmp_pos, tmp_rot);
+    let worldMatrix = game_object_array[i].get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
 
     device.queue.writeBuffer(Mats, i * sizet + 0, worldMatrix);
     device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix );
@@ -854,7 +856,7 @@ export function get_object_half(game_object)
   console.log(model_array[vertex_index]);
   
   game_object.set_half(makeColliderFromVerts(model_array[vertex_index]));
-  game_object.update_collider_with_rot(tmp_min, tmp_max, tmp_pos, tmp_rot, helper.ZEROS); 
+  game_object.update_collider_with_rot(tmp_min, tmp_max, tmp_pos, tmp_rot, helper.ZEROS_4); 
 }
 
 

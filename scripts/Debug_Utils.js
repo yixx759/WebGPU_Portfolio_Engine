@@ -15,7 +15,7 @@ export let trigger_recalculate_collider = false;
 export let SHOW_COLLIDER = false;
 
 let tmp_pos = new Float32Array(3);
-let tmp_rot = new Float32Array(3);
+let tmp_rot = new Float32Array(4);
 let tmp_scale = -1;
 let tmp_bit_field = -1;
 

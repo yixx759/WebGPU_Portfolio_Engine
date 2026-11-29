@@ -10,4 +10,6 @@ export function assert_no_NaN_array(value, message)
 {   
     c(value instanceof Float32Array, "Value not Float32Array")
     c(value.every(Number.isFinite), message)
+
+    return true
 }

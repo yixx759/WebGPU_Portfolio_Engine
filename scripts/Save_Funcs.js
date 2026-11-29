@@ -122,6 +122,7 @@ function load_sh_matrix_into(matrix, view, offset)
     return matrix;
 }
 
+const starting_pattern_bits = 0x11111111
 
 // add an identifier of int8 thats 11111111 then a version number then normal save
 // on load if no identifier do old load, then have branching for each version, as updating.
@@ -147,7 +148,7 @@ export async function save_file(amount_of_objects, game_object_array, player_pos
     }
 
     let offset = 0;
-    offset += add_int8(0x11111111, view, offset);
+    offset += add_int8(starting_pattern_bits, view, offset);
     offset += add_int8(VERSION, view, offset);
     offset += add_int8(amount_of_objects + add_object_true, view, offset);
 
@@ -293,27 +294,35 @@ export async function load_file(game_object_array, cam_pos, coeffs)
     const view = new DataView(buffer);
 
     let offset = 0;
+    let amount_of_objects;
+    let version;
 
     const starting_patern = load_int8(view, offset);
     offset += object_info.BYTES_OF_INT_8;
+    
+    if(starting_patern === starting_pattern_bits)
+    {
+        version = load_int8(view, offset);
+        offset += object_info.BYTES_OF_INT_8;
 
-    const version = load_int8(view, offset);
-    offset += object_info.BYTES_OF_INT_8;
-
-    // Load how many objects
-    const amount_of_objects = load_int8(view, offset);
+        // Load how many objects
+        amount_of_objects = load_int8(view, offset);
+        offset += object_info.BYTES_OF_INT_8;
+    }
+    else
+    {
+        amount_of_objects = starting_patern;   
+        console.log("Amount: " + amount_of_objects);
+    }
     
     object_info.init_object_arrays(amount_of_objects +  1);
-
-    console.log("Amount: " + amount_of_objects);
-    offset += object_info.BYTES_OF_INT_8;
 
     console.log("before load object: ");
     console.log(offset);
 
-    if (starting_patern)
+    if (starting_patern === starting_pattern_bits )
     {
-        offset = load_objects(amount_of_objects, game_object_array, offset, view)
+        offset = load_objects(amount_of_objects, game_object_array, offset, view, version)
     }
     else
     {
@@ -351,12 +360,12 @@ function load_player(cam_pos, offset, view)
     return  offset;
 }
 
-function load_objects(amount_of_objects, game_object_array, offset, view)
+function load_objects(amount_of_objects, game_object_array, offset, view, version)
 {
      // return offset
 
      let tmp_pos = new Float32Array(3);
-     let tmp_rot = new Float32Array(3);
+     let tmp_rot = new Float32Array(4);
      let tmp_half = new Float32Array(3);
      let tmp_mat = new Float32Array(16);
 
