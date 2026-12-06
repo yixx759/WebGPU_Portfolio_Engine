@@ -1,4 +1,5 @@
 import * as enemy_funcs from './Enemy_Funcs.js';
+import * as physics_objects from './Physics_Object.js';
 import assert, { assert_no_NaN_array } from './Assert.js'
 
 export const DT = 0.01;
@@ -23,6 +24,7 @@ export function update_physics_funcs()
     while (accumulator >= DT)
     {
         enemy_funcs.move_enemys_towards_target();
+        physics_objects.physics_objects_inegrators();
         accumulator -= DT;
     }
 

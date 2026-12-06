@@ -145,11 +145,11 @@ function is_attack(enemy_index, enemy, player_pos)
     if (length_to_player < DISTANCE_TO_ATTACK && helper.vector_dot(norm_enemy_forward, norm_enemy_to_player) > FOV_OF_ENEMY_ATTACK)
     {
         enemy_attack_times[enemy_index] += time_step.DT;
-        console.log("Being attacked: " + enemy_attack_times[enemy_index]);
+        // console.log("Being attacked: " + enemy_attack_times[enemy_index]);
 
         if (enemy_attack_times[enemy_index] > ENEMY_ATTACK_TIME)
         {      
-            console.log("enemy ind: " + enemy_index);
+            // console.log("enemy ind: " + enemy_index);
             hurt_player(ENEMY_ATTACK_VALUE);
             enemy_attack_times[enemy_index] = 0;  
         }

@@ -3,6 +3,7 @@ import * as helper from './Helper_Funcs.js';
 import * as save_funcs from './Save_Funcs.js'
 import { makeColliderFromVerts, AABB, ray, ray_AABB_intersection} from './Collider_Funcs.js'
 import * as debug_utils from './Debug_Utils.js'
+import * as physics_object from './Physics_Object.js'
 
 const canvas = document.querySelector('#gpuCanvas');
 
@@ -175,6 +176,11 @@ canvas.addEventListener("click", async () => {
    if (document.pointerLockElement != canvas) {
       await canvas.requestPointerLock();
    }
+
+   if (!render.DEBUG_MODE)
+   {
+      physics_object.shoot_object(cam_pos, global_look_vector);
+   }
 });
 
 // Put up here to avoid re allocation
@@ -182,6 +188,7 @@ export var cam_pos = new Float32Array([0,0,10, 1]);
 export var cam_pos_prev = new Float32Array([0,0,0, 1]);
 export var forward_vector_mat = new Float32Array([Math.cos(mouse_X), -Math.sin(mouse_X), Math.sin(mouse_X), Math.cos(mouse_X)]);
 export var debug_forward_vector_mat = new Float32Array([Math.cos(mouse_X), -Math.sin(mouse_X), Math.sin(mouse_X), Math.cos(mouse_X)]);
+export var global_look_vector;
 
 export function move_and_look(game_object_array, tmp_pos, tmp_half, player_collider, OBJECTS_TO_RENDER, MOVE_TARGET_TEST, SINGLE_TEST, debug = false)
 {
@@ -232,6 +239,7 @@ export function move_and_look(game_object_array, tmp_pos, tmp_half, player_colli
   // First xz vector = cos(mouseX) , 0  ,sin(mouseX)
   // First (xz)y vector = cos(mouseX) * cos(mouseY), sin(mouseY)  ,sin(mouseX) * cos(mouseY)
   let look_vector = new Float32Array([forward_vector_mat[0] * Math.cos(mouse_Y), Math.sin(mouse_Y), forward_vector_mat[2] * Math.cos(mouse_Y)]);
- 
+  global_look_vector = look_vector
+
   return look_vector;
 }

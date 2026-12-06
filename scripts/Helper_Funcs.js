@@ -244,6 +244,11 @@ export function vector_add(A, B, is_point = false)
   }
 }
 
+export function vector_3_add(A, B)
+{
+  return new Float32Array([A[0]+B[0], A[1]+B[1],A[2]+B[2]]);
+}
+
 export function vector_3_add_into(A, B)
 {
   A[0] += B[0];
@@ -513,6 +518,10 @@ export function dir_vector_to_matrix(x, y, z)
 
 export function dir_vector_to_quaternion(z, y)
 {
+  assert(arguments.length == 2);
+  assert_no_NaN_array(z, "z dir vect to qut has NaN");
+  assert_no_NaN_array(y, "y dir vect to qut has NaN");
+
   z = vector_norm_into(z)
   let x = vector_norm_into(vector_cross(y, z));
   y = vector_cross(z, x);

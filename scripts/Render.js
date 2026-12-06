@@ -17,6 +17,7 @@ import * as ray_cast_funcs from './Ray_Cast_Funcs.js';
 import * as enemy_funcs from './Enemy_Funcs.js';
 import * as debug_rays from './Debug_Rays.js';
 import * as time_step from './Time_Step.js'
+import * as physics_objects from './Physics_Object.js'
 import assert from './Assert.js';
 
 const clear_color = { r: 0.0, g: 0.5, b: 1.0, a: 1.0 };
@@ -75,6 +76,10 @@ else
 console.log(game_object_array);
 
 enemy_funcs.create_enemy_list(game_object_array);
+
+
+
+physics_objects.init_physics_arrays()
 
 const PLAYER_INDEX = 0;
 const OTHER_OB_INDEX = 1;
