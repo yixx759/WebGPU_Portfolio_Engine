@@ -77,8 +77,6 @@ console.log(game_object_array);
 
 enemy_funcs.create_enemy_list(game_object_array);
 
-
-
 physics_objects.init_physics_arrays()
 
 const PLAYER_INDEX = 0;
@@ -401,7 +399,7 @@ const cam_pos_size = 4 * 4;
 
 const roundUp = (v, alignment) => Math.ceil(v / alignment) * alignment;
 
-let sizet = roundUp((matrixSize * matrixAmount + cam_pos_size), device.limits.minUniformBufferOffsetAlignment);
+const sizet = roundUp((matrixSize * matrixAmount + cam_pos_size), device.limits.minUniformBufferOffsetAlignment);
 
 const Mats = device.createBuffer({
   size: sizet * AMOUNT_OF_OBJECTS, 
@@ -459,6 +457,9 @@ for (let i = 0; i < AMOUNT_OF_OBJECTS; i++ ) {
       });
   }
 }
+
+physics_objects.create_physics_matrixs(device, sizet);
+physics_objects.create_physics_bind_groups(device, renderPipeline, sizet, BRDF_PARAMS);
 
 debug_rays.create_debug_lines_buffers(device);
 
@@ -719,6 +720,10 @@ function render() {
     assign_matrixs(device, viewMatix, perMatrix, OBJECTS_TO_RENDER, game_object_array, tmp_pos, tmp_rot, tmp_World_Matrix, Mats, matrixSize, sizet);
   }
 
+  {
+    assign_physics_matrixs(device, viewMatix, perMatrix, physics_objects.AMOUNT_OF_PHYSICS_OBJECTS, physics_objects.physics_objects, tmp_pos, tmp_rot, tmp_World_Matrix, physics_objects.PHYSICS_MATS, matrixSize, sizet)
+  }
+
   const commandEncoder = device.createCommandEncoder();
 
   const renderPassDescriptor = {
@@ -754,6 +759,25 @@ function render() {
     pass_encoder.setVertexBuffer(0, vertexBuffer, model_parser.start_index[vert_index], model_array[vert_index].byteLength);
     pass_encoder.draw(model_array[vert_index].length / 8);
   }
+
+  for (let i = 0; i < physics_objects.AMOUNT_OF_PHYSICS_OBJECTS; i++)
+  {
+    let physics_object = physics_objects.physics_objects[i];
+
+    if (physics_object != null && physics_object.get_is_active_index())
+    {
+      const vert_index = physics_object.get_model_index();
+      const tex_index = physics_object.get_texture_index();
+      const id = physics_object.ID;
+
+      // TO DO: BIND GROUP ARRAY NEEDS SET.
+      // DO NEED ALL THOSE ARRAYS COULD PRECOMPUTE THEM USE FLAGS?
+      pass_encoder.setBindGroup(0, physics_objects.PHYSICS_BIND_GROUPS[id]);
+      pass_encoder.setBindGroup(1, bindGroupTexArray[tex_index]);
+      pass_encoder.setVertexBuffer(0, vertexBuffer, model_parser.start_index[vert_index], model_array[vert_index].byteLength);
+      pass_encoder.draw(model_array[vert_index].length / 8);
+    }
+  }
  
   // TO DO: Generalize this
   if (debug_utils.SHOW_COLLIDER)
@@ -783,35 +807,30 @@ function assign_matrixs(device, viewMatix, perMatrix, OBJECTS_TO_RENDER, game_ob
 
   for(let i = 0; i < OBJECTS_TO_RENDER; i++ )
   {
-    // if (SINGLE_TEST)
-    // {
-    //   game_object_array[i].set_position(controls.cam_pos);
-    //   game_object_array[i].set_rotation(new Float32Array([0,controls.keyY,0]));
-    // }
-
-    // if (MOVE_TARGET_TEST && TARGET_INDEX == i)
-    // {
-    //   game_object_array[i].set_position(new Float32Array([debug_target_keyX,debug_target_keyY,debug_target_keyZ]));
-    //   game_object_array[i].set_rotation(new Float32Array([90,0,0]));
-    // }
-
-    //  if (MOVE_TARGET_TEST && TARGET_INDEX == i)
-    // {
-    //   if (false & PATH_TEST)
-    //   {
-    //     debugLog(tmp_pos);
-    //     path_tracing.transform_vertexs(verticies_obj_wall, game_object_array[i]);
-    //   }
-    // 
-    // TO DO: World_Matrix, tmp_pos, tmp_rot add params use temp meory for matrix maybe
-    // or just creat one.
-    // PRINT INSIDE DIRTY AND OUTSIDE DIRTY Branch
     let worldMatrix = game_object_array[i].get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
 
     device.queue.writeBuffer(Mats, i * sizet + 0, worldMatrix);
     device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix );
     device.queue.writeBuffer(Mats, i * sizet + matrixSize * 2, perMatrix);
     device.queue.writeBuffer(Mats, i * sizet + matrixSize * 3, controls.cam_pos);
+  }
+}
+
+function assign_physics_matrixs(device, viewMatix, perMatrix, PHYSICS_OBJECTS_TO_RENDER, physics_object_array, tmp_pos, tmp_rot, tmp_World_Matrix, Mats, matrixSize, sizet)
+{
+  for(let i = 0; i < PHYSICS_OBJECTS_TO_RENDER; i++ )
+  {
+    const physics_object = physics_object_array[i];
+
+    if (physics_object != null && physics_object.get_is_active_index())
+    {
+      let worldMatrix = physics_object.get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
+
+      device.queue.writeBuffer(Mats, i * sizet + 0, worldMatrix);
+      device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix);
+      device.queue.writeBuffer(Mats, i * sizet + matrixSize * 2, perMatrix);
+      device.queue.writeBuffer(Mats, i * sizet + matrixSize * 3, controls.cam_pos);
+    }
   }
 }
 
@@ -863,8 +882,5 @@ export function get_object_half(game_object)
   game_object.set_half(makeColliderFromVerts(model_array[vertex_index]));
   game_object.update_collider_with_rot(tmp_min, tmp_max, tmp_pos, tmp_rot, helper.ZEROS_4); 
 }
-
-
-
 
 init();

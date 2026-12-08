@@ -2,18 +2,22 @@ import * as helper from './Helper_Funcs.js';
 import assert, { assert_no_NaN_array } from './Assert.js';
 import * as BRDF_configs from './BRDF_Configs.js';
 import * as time_step from './Time_Step.js'
+import * as object_info from './Object_Info_Struct.js'
 import { cam_pos } from './Controls.js';
 
 // Data type size
 // refrence: https://www.w3schools.com/js/js_datatypes.asp
-const AMOUNT_OF_PHYSICS_OBJECTS = 8;
+export const AMOUNT_OF_PHYSICS_OBJECTS = 8;
+
+export const PHYSICS_BIND_GROUPS = new Array(AMOUNT_OF_PHYSICS_OBJECTS);
+export let PHYSICS_MATS = null;
 
 const GRAVITY_PHYSICS_OBJECTS = new Float32Array([0,-8,0]);
 
 export const physics_objects = new Array(AMOUNT_OF_PHYSICS_OBJECTS).fill(null);
 
 // TO DO: PUT ME IN TIME STEP and Change other isntance to max
-const TEST_MAX_ACCEL = 1 / 100;
+const TEST_MAX_ACCEL = 1;
 
 const BASIC_DAMPING = 0.98;
 
@@ -144,7 +148,7 @@ export function init_physics_arrays()
   transform_array = new Float32Array(object_array);
   index_array = new Int8Array(object_array);
 
-  console.log("Last Index: " + index_array.length)
+  console.log("Last Index: " + index_array.length);
 }
 
 function get_float32_index(base_index, element_index)
@@ -770,9 +774,12 @@ export class physics_object
         let current_velocity = this.get_velocity();
         assert_no_NaN_array(current_velocity);
 
+        console.log("Current vel: " + current_velocity);
+        console.log("force: " + force);
+
         // Accel is a constant set
         // A = FORCE / MASS
-        const accel = helper.vector_add(helper.vector_div_scalar_into(force, this.get_mass()), GRAVITY_PHYSICS_OBJECTS);
+        const accel = helper.vector_3_add(helper.vector_div_scalar_into(force, this.get_mass()), GRAVITY_PHYSICS_OBJECTS);
 
         // V += A * dt
         let new_velocity = helper.move_towards(current_velocity, accel, TEST_MAX_ACCEL);
@@ -790,6 +797,7 @@ export class physics_object
         this.set_position(new_position);
 
         let new_rotation = helper.rotate_normalized_lerp(current_rotation, helper.vector_norm_into(new_velocity), TEST_MAX_ACCEL);
+        console.log("new roation: " + new_rotation);
         assert_no_NaN_array(new_rotation);
         
         this.set_rotation(new_rotation);
@@ -806,9 +814,9 @@ const DEFAULT_ARROW_OBJECT_INFO = Object.freeze({
   TEXTURE_INDEX: 0,
   SCALE: 1,
   PARAM_ARRAY_INDEX: BRDF_configs.BASIC_INDEX,
-  MASS: 4,
+  MASS: 1,
   ARROW_OFFSET_FROM_FRONT: 0.5,
-  SHOOT_FORCE: 400,
+  SHOOT_FORCE: 100000000,
 })
 
 let arrow_to_shoot = 0;
@@ -819,7 +827,7 @@ export function shoot_object(camera_pos, look_vector)
   assert_no_NaN_array(look_vector, "Look vector in shoot object has Nan")
   look_vector = helper.vector_norm_into(look_vector);
 
-  const arrow_pos = helper.vector_3_add(camera_pos, helper.vector_mult_scalar(look_vector, DEFAULT_ARROW_OBJECT_INFO.ARROW_OFFSET_FROM_FRONT) ,true)
+  const arrow_pos = helper.vector_3_add(camera_pos, helper.vector_mult_scalar(look_vector, DEFAULT_ARROW_OBJECT_INFO.ARROW_OFFSET_FROM_FRONT), true)
   const arrow_rot = helper.dir_vector_to_quaternion(look_vector, helper.WORLD_UP_VECTOR);
   
   // Will garbage collector handle this 
@@ -833,26 +841,47 @@ export function shoot_object(camera_pos, look_vector)
 
 export function physics_objects_inegrators()
 {
-  console.log(physics_objects.length)
-
   let tmp_force = new Float32Array(3);
 
   for (let i = 0; i < physics_objects.length; i++)
   {
     let physics_object = physics_objects[i];
-
-    if (physics_object != null)
-    {
-      console.log(physics_object.get_is_active_index())
-    }
   
     if (physics_object != null && physics_object.get_is_active_index())
     {
       physics_object.integrator(physics_object.get_force_into(tmp_force));
-
-      console.log("ID: " + i);
-      console.log(physics_object.get_position());
       physics_object.set_force(helper.ZEROS);
     }
   }
 }
+
+export function create_physics_matrixs(device, sizet)
+{
+  PHYSICS_MATS = device.createBuffer({
+    size: sizet * AMOUNT_OF_PHYSICS_OBJECTS, 
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  return PHYSICS_MATS;
+}
+
+export function create_physics_bind_groups(device, renderPipeline, sizet, BRDF_PARAMS)
+{
+  for (let i = 0; i < AMOUNT_OF_PHYSICS_OBJECTS; i++)
+  {
+    PHYSICS_BIND_GROUPS[i] = device.createBindGroup({
+    layout: renderPipeline.getBindGroupLayout(0),
+    entries: [
+        {binding: 0, resource: {
+          buffer: PHYSICS_MATS,
+          offset: sizet * i
+        }},
+        {binding: 1, resource: {
+          buffer: BRDF_PARAMS,
+          offset: object_info.SIZE_OF_BRDF_PARAMS_BYTES * i
+        }},
+    ],
+    });
+  }
+}
+
