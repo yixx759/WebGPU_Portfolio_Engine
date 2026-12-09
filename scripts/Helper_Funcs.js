@@ -23,6 +23,8 @@ export const BIT_FIELD_ENEMY= (1 << 0);
 export const DEG_TO_RAD = Math.PI / 180;
 export const RAD_TO_DEG = 180 / Math.PI;
 
+const ROUNDING_ERROR_NUMBER = 1e-6;
+
 const TEST_FUNCS = false;
 
 if (TEST_FUNCS)
@@ -289,7 +291,6 @@ function inverse_qut(quaternion)
   return quaternion;
 }
 
-
 export function vector_div_scalar(A, mag_scalar){
   return new Float32Array([A[0]/mag_scalar, A[1]/mag_scalar, A[2]/mag_scalar, 0]);
 }
@@ -523,7 +524,14 @@ export function dir_vector_to_quaternion(z, y)
   assert_no_NaN_array(y, "y dir vect to qut has NaN");
 
   z = vector_norm_into(z)
-  let x = vector_norm_into(vector_cross(y, z));
+  let x = vector_cross(y, z);
+
+  if (vector_mag(x) < ROUNDING_ERROR_NUMBER)
+  {
+    x = new Float32Array([1,0,0])
+  }
+  
+  x = vector_norm_into(x);
   y = vector_cross(z, x);
 
   let rot_matrix = dir_vector_to_matrix(x, y, z);
@@ -624,6 +632,7 @@ export function matrix_to_euler(matrix)
     return new Float32Array([Math.atan2(-m12, m11) * RAD_TO_DEG, -Math.sign(m20) * 90, 0]);
 }
 
+// TO DO: FIND WAY TO AVOID CONVERSION HERE
 export function rotate_normalized_lerp(current_rot, target_dir, max_rot_accel)
 {
   if (target_dir === ZEROS)

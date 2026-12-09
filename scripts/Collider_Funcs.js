@@ -163,7 +163,6 @@ export function ray_AABB_intersection(ray, min, max)
 
     for (let i = 0; i < DIMENSIONS_FOR_AABB; i++)
     {
-
         console.log("Min: " + min[i]);
         console.log("Max: " + max[i]);
         console.log("ray orgin: " + ray.get_ray_origin(i));

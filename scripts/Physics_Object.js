@@ -17,7 +17,7 @@ const GRAVITY_PHYSICS_OBJECTS = new Float32Array([0,-8,0]);
 export const physics_objects = new Array(AMOUNT_OF_PHYSICS_OBJECTS).fill(null);
 
 // TO DO: PUT ME IN TIME STEP and Change other isntance to max
-const TEST_MAX_ACCEL = 1;
+const TEST_MAX_ACCEL = 50;
 
 const BASIC_DAMPING = 0.98;
 
@@ -814,9 +814,9 @@ const DEFAULT_ARROW_OBJECT_INFO = Object.freeze({
   TEXTURE_INDEX: 0,
   SCALE: 1,
   PARAM_ARRAY_INDEX: BRDF_configs.BASIC_INDEX,
-  MASS: 1,
-  ARROW_OFFSET_FROM_FRONT: 0.5,
-  SHOOT_FORCE: 100000000,
+  MASS: 0.4,
+  ARROW_OFFSET_FROM_FRONT: -20,
+  SHOOT_FORCE: 100,
 })
 
 let arrow_to_shoot = 0;
@@ -884,4 +884,3 @@ export function create_physics_bind_groups(device, renderPipeline, sizet, BRDF_P
     });
   }
 }
-
