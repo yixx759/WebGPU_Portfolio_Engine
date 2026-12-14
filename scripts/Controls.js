@@ -172,14 +172,23 @@ document.addEventListener('mousemove', function(evt) {
     mouse_Y = Math.max(Math.min(mouse_Y + evt.movementY * MOUSE_SPEED_Y, Y_ANGLE_CAM_CLAMP), -Y_ANGLE_CAM_CLAMP);
 })
 
+let mouse_down_time = 0;
+canvas.addEventListener('mousedown', function(evt) {
+    mouse_down_time = performance.now();
+})
+
+canvas.addEventListener('mouseup', function(evt) {
+    const held_time = (performance.now() - mouse_down_time) / 1000; // secs
+
+    if (!render.DEBUG_MODE)
+    {
+        physics_object.shoot_object(cam_pos, global_look_vector, held_time);
+    } 
+})
+
 canvas.addEventListener("click", async () => {
    if (document.pointerLockElement != canvas) {
       await canvas.requestPointerLock();
-   }
-
-   if (!render.DEBUG_MODE)
-   {
-      physics_object.shoot_object(cam_pos, global_look_vector);
    }
 });
 

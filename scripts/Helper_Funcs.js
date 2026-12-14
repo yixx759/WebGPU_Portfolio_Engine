@@ -654,9 +654,27 @@ export function rotate_normalized_lerp(current_rot, target_dir, max_rot_accel)
   return new_qut_rot;
 }
 
-function lerp(a, b, t)
+// NOT CLAMPED
+export function lerp(a, b, t)
 {
   return (a * (1 - t) + b * (t));
+}
+
+export function lerp_clamped(a, b, t)
+{
+  let t_clamped = Math.max(Math.min(1, t), 0);
+  return (a * (1 - t_clamped) + b * (t_clamped));
+}
+
+export function inv_lerp(a, b, value)
+{
+    return (value - a) / (b - a);
+}
+
+export function inv_lerp_clamped(a, b, value)
+{   
+    let value_clamped = Math.max(Math.min(b, value), a);
+    return (value - a) / (b - a);
 }
 
 export function vector_3_lerp(a, b, t)

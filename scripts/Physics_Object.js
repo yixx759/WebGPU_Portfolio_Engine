@@ -12,14 +12,14 @@ export const AMOUNT_OF_PHYSICS_OBJECTS = 8;
 export const PHYSICS_BIND_GROUPS = new Array(AMOUNT_OF_PHYSICS_OBJECTS);
 export let PHYSICS_MATS = null;
 
-const GRAVITY_PHYSICS_OBJECTS = new Float32Array([0,-8,0]);
+const GRAVITY_PHYSICS_OBJECTS = new Float32Array([0,-13,0]);
 
 export const physics_objects = new Array(AMOUNT_OF_PHYSICS_OBJECTS).fill(null);
 
 // TO DO: PUT ME IN TIME STEP and Change other isntance to max
 const TEST_MAX_ACCEL = 50;
 
-const BASIC_DAMPING = 0.98;
+const BASIC_DAMPING = 0.99;
 
 export const BYTES_OF_FLOAT_16 = 16 / 8;
 export const BYTES_OF_FLOAT_32 = 32 / 8;
@@ -765,6 +765,9 @@ export class physics_object
 
     integrator(force)
     {
+        assert(arguments.length === 1);
+        assert_no_NaN_array(force);
+
         let current_position = this.get_position();
         assert_no_NaN_array(current_position);
 
@@ -775,14 +778,13 @@ export class physics_object
         assert_no_NaN_array(current_velocity);
 
         console.log("Current vel: " + current_velocity);
-        console.log("force: " + force);
 
         // Accel is a constant set
         // A = FORCE / MASS
         const accel = helper.vector_3_add(helper.vector_div_scalar_into(force, this.get_mass()), GRAVITY_PHYSICS_OBJECTS);
 
         // V += A * dt
-        let new_velocity = helper.move_towards(current_velocity, accel, TEST_MAX_ACCEL);
+        let new_velocity = helper.vector_3_add_into(current_velocity, helper.vector_mult_scalar_into(accel, time_step.DT));
         assert_no_NaN_array(new_velocity);
 
         // Add damping
@@ -814,15 +816,17 @@ const DEFAULT_ARROW_OBJECT_INFO = Object.freeze({
   TEXTURE_INDEX: 0,
   SCALE: 1,
   PARAM_ARRAY_INDEX: BRDF_configs.BASIC_INDEX,
-  MASS: 0.4,
-  ARROW_OFFSET_FROM_FRONT: -20,
-  SHOOT_FORCE: 100,
+  MASS: 0.3,
+  ARROW_OFFSET_FROM_FRONT: -7,
+  SHOOT_FORCE: -4000,
 })
 
 let arrow_to_shoot = 0;
 
-export function shoot_object(camera_pos, look_vector)
+export function shoot_object(camera_pos, look_vector, held_time)
 {
+  assert(arguments.length === 3, "Argument length wrong shoot obj");
+  assert(!isNaN(held_time), "arrow angle is null");
   assert_no_NaN_array(camera_pos, "Camera value in shoot object has NaN");
   assert_no_NaN_array(look_vector, "Look vector in shoot object has Nan")
   look_vector = helper.vector_norm_into(look_vector);
@@ -830,13 +834,22 @@ export function shoot_object(camera_pos, look_vector)
   const arrow_pos = helper.vector_3_add(camera_pos, helper.vector_mult_scalar(look_vector, DEFAULT_ARROW_OBJECT_INFO.ARROW_OFFSET_FROM_FRONT), true)
   const arrow_rot = helper.dir_vector_to_quaternion(look_vector, helper.WORLD_UP_VECTOR);
   
+  assert_no_NaN_array(arrow_pos, "shoot obj pos has nan");
+  assert_no_NaN_array(arrow_rot, "shoot obj rot has nan");
+
   // Will garbage collector handle this 
   // TO DO: DONT MAKE NEW OBJECT EVERY TIME JSUT RE USE.
   physics_objects[arrow_to_shoot] = new physics_object(arrow_to_shoot, DEFAULT_ARROW_OBJECT_INFO.VERTEX_INDEX, DEFAULT_ARROW_OBJECT_INFO.TEXTURE_INDEX, arrow_pos, DEFAULT_ARROW_OBJECT_INFO.SCALE, arrow_rot, helper.ZEROS_MATRIX, DEFAULT_ARROW_OBJECT_INFO.PARAM_ARRAY_INDEX, DEFAULT_ARROW_OBJECT_INFO.MASS);  
 
-  physics_objects[arrow_to_shoot].add_force(helper.vector_mult_scalar(look_vector, DEFAULT_ARROW_OBJECT_INFO.SHOOT_FORCE));
+  // TO DO: INVESTIGATE MAKING NEGATIVE
+  const shoot_force = -get_accel_of_arrow(held_time, physics_objects[arrow_to_shoot]);
+  assert(!isNaN(shoot_force), "shoot force NaN")
+  console.log("Shoot force: " + shoot_force);
+  console.log("accel addedL: " + helper.vector_mult_scalar(look_vector, shoot_force))
 
-  arrow_to_shoot = (arrow_to_shoot + 1) & AMOUNT_OF_PHYSICS_OBJECTS;
+  physics_objects[arrow_to_shoot].add_force(helper.vector_mult_scalar(look_vector, shoot_force));
+
+  arrow_to_shoot = (arrow_to_shoot + 1) & (AMOUNT_OF_PHYSICS_OBJECTS - 1);
 }
 
 export function physics_objects_inegrators()
@@ -883,4 +896,38 @@ export function create_physics_bind_groups(device, renderPipeline, sizet, BRDF_P
     ],
     });
   }
+}
+
+export const A_0 = 500;
+
+export const A_PRIME = 5000;
+
+export const A_DECAY = 2500;
+
+export const PULL_TIME_START = 0;
+ 
+export const PULL_TIME_PEAK = 1.4;
+
+export const PULL_TIME_START_DECAY = 1.7;
+
+export const PULL_TIME_END_DECAY = 2.0; 
+
+// TO DO: REMOVE EXPORT AFTER TEST
+export function get_accel_of_arrow(held_time, physics_obj)
+{
+  assert(arguments.length === 2, "get accel bad args");
+  assert(!isNaN(held_time), "draw angle nan");
+  assert(physics_obj instanceof physics_object, "physics obj not physics object");
+
+  const held_time_interpolator = helper.inv_lerp_clamped(PULL_TIME_START, PULL_TIME_PEAK, held_time);
+
+  const decay_time_interpolator = helper.inv_lerp_clamped(PULL_TIME_START_DECAY, PULL_TIME_END_DECAY, held_time);
+
+  const decay_amount = helper.lerp_clamped(0, A_DECAY, decay_time_interpolator);
+
+  const force = helper.lerp_clamped(A_0, A_PRIME, held_time_interpolator) - decay_amount;
+  
+  console.log("FORCEl:" +  force);
+
+  return force;
 }
