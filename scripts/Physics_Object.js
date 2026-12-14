@@ -1,9 +1,12 @@
 import * as helper from './Helper_Funcs.js';
+import * as render from './Render.js';
 import assert, { assert_no_NaN_array } from './Assert.js';
 import * as BRDF_configs from './BRDF_Configs.js';
 import * as time_step from './Time_Step.js'
 import * as object_info from './Object_Info_Struct.js'
 import { cam_pos } from './Controls.js';
+import { constrained_ray_AABB_intersection, ray } from './Collider_Funcs.js';
+
 
 // Data type size
 // refrence: https://www.w3schools.com/js/js_datatypes.asp
@@ -855,18 +858,48 @@ export function shoot_object(camera_pos, look_vector, held_time)
 export function physics_objects_inegrators()
 {
   let tmp_force = new Float32Array(3);
+  let tmp_pos = new Float32Array(3);
+  const min_max = {min: new Float32Array(3), max: new Float32Array(3)};
 
   for (let i = 0; i < physics_objects.length; i++)
   {
-    let physics_object = physics_objects[i];
+    const physics_object = physics_objects[i];
   
     if (physics_object != null && physics_object.get_is_active_index())
     {
       physics_object.integrator(physics_object.get_force_into(tmp_force));
       physics_object.set_force(helper.ZEROS);
+      check_physics_object_collision(physics_object, min_max, tmp_pos, tmp_force);
     }
   }
 }
+
+const COLLISION_LENGTH_FOR_ARROW = 0.3;
+
+export function check_physics_object_collision(physics_object, min_max, tmp_pos, tmp_arrow_dir)
+{
+  physics_object.get_velocity_into(tmp_arrow_dir);
+  helper.vector_norm_into(tmp_arrow_dir);
+
+  physics_object.get_position_into(tmp_pos);
+
+  let arrow_ray = new ray(tmp_pos[0],tmp_pos[1],tmp_pos[2],tmp_arrow_dir[0],tmp_arrow_dir[1],tmp_arrow_dir[2]);
+
+  for (let i = 0; i < render.AMOUNT_OF_OBJECTS; i++)
+  {
+    render.game_object_array[i].get_min_into_struct(min_max);
+    render.game_object_array[i].get_max_into_struct(min_max);
+
+    // console.log("Max: " + min_max.max);
+    // console.log("Min: " + min_max.min);
+
+    if (constrained_ray_AABB_intersection(arrow_ray, COLLISION_LENGTH_FOR_ARROW, min_max.min, min_max.max))
+    {
+      physics_object.set_is_active_index(false);
+    }
+  }
+} 
+
 
 export function create_physics_matrixs(device, sizet)
 {

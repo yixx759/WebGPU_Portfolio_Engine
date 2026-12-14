@@ -764,7 +764,7 @@ function render() {
   {
     let physics_object = physics_objects.physics_objects[i];
 
-    if (physics_object != null && physics_object.get_is_active_index())
+    if (physics_object != null)
     {
       const vert_index = physics_object.get_model_index();
       const tex_index = physics_object.get_texture_index();
@@ -822,7 +822,7 @@ function assign_physics_matrixs(device, viewMatix, perMatrix, PHYSICS_OBJECTS_TO
   {
     const physics_object = physics_object_array[i];
 
-    if (physics_object != null && physics_object.get_is_active_index())
+    if (physics_object != null)
     {
       let worldMatrix = physics_object.get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
 
