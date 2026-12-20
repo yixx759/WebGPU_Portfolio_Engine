@@ -53,7 +53,7 @@ let index_array;
 
 export const NEW_ELEMENT_JUST_ADDED = false; 
 
-const AMOUNT_OF_ELEMENTS = 13;
+const AMOUNT_OF_ELEMENTS = 14;
 let OFFSET_INTO_ELEMENT = new Int16Array(AMOUNT_OF_ELEMENTS);
 
 function add_int8_element(index)
@@ -103,6 +103,7 @@ let INDEX_OFFSET_INTO_VELOCITY = 8;
 let INDEX_OFFSET_INTO_MASS = 9;
 let INDEX_OFFSET_INTO_FORCE = 10;
 let INDEX_OFFSET_INTO_IS_ACTIVE_FLAG = 11;
+let INDEX_OFFSET_INTO_PARENT_MATRIX = 11;
 
 function add_element_to_struct(nu_index, offset)
 { 
@@ -141,8 +142,10 @@ export function init_physics_arrays()
   prev = add_element_to_struct(add_vector3_element(prev), INDEX_OFFSET_INTO_FORCE);
 
   prev = add_element_to_struct(add_vector3_element(prev), INDEX_OFFSET_INTO_IS_ACTIVE_FLAG);
+  
+  prev = add_element_to_struct(add_int8_element(prev), INDEX_OFFSET_INTO_PARENT_MATRIX);
 
-  ALIGNMENT_BYTES_OF_OBJECT = helper.align(add_int8_element(prev), ALIGHNMENT_NUMBER);
+  ALIGNMENT_BYTES_OF_OBJECT = helper.align(add_matrix_element(prev), ALIGHNMENT_NUMBER);
 
   // TO DO: Make true if new element
   // NEW_ELEMENT_JUST_ADDED = true
@@ -193,6 +196,8 @@ function get_int8_index(base_index, element_index)
 
   int8 is_active_flag
 
+  * Parent MATRIX *
+  float32[16] parent matrix 
 */
 
 // TO DO: Optimize me can make this more contigous like in c++
@@ -208,6 +213,7 @@ export class physics_object
   mass_index;
   force_index;
   is_active_index;
+  parent_matrix_index;
 
   // Takes input of what number object this is and initialses a new object 
   // With input informaiton.
@@ -231,8 +237,10 @@ export class physics_object
     this.mass_index = get_float32_index(index, INDEX_OFFSET_INTO_MASS);
     this.force_index = get_float32_index(index, INDEX_OFFSET_INTO_FORCE);
     this.is_active_index = get_int8_index(index, INDEX_OFFSET_INTO_IS_ACTIVE_FLAG);
+    this.parent_matrix_index = get_float32_index(index, INDEX_OFFSET_INTO_PARENT_MATRIX);
     this.ID = physics_object_id;
 
+    // TO DO: REPLACE ABOE WITH BELOW?
     // Set vertexIndex
     this.set_int8(get_int8_index(index, INDEX_OFFSET_INTO_VERTEX_INDEX), vertex_index);
     
@@ -268,7 +276,10 @@ export class physics_object
     
     this.set_float32(get_float32_index(index, INDEX_OFFSET_INTO_FORCE), 0);
 
-    this.set_int8(get_int8_index(index, INDEX_OFFSET_INTO_IS_ACTIVE_FLAG), Number(true));
+    this.set_int8(get_int8_index(index, INDEX_OFFSET_INTO_IS_ACTIVE_FLAG), -1);
+
+    // Set Parent Matrix
+    this.set_matrix(get_float32_index(index, INDEX_OFFSET_INTO_PARENT_MATRIX), helper.ZEROS_MATRIX);
   }
 
     // NOTE: Have a view for int8 to pass in.
@@ -514,19 +525,20 @@ export class physics_object
     }
 
     // NOTE: Have a view for int8 to pass in.
+    // TO DO: RENAME
     get_is_active_index()
     {
       assert(index_array instanceof Int8Array, "ERROR: Get model index wasnt given int8array")
 
-      return Boolean(index_array[this.is_active_index]);
+      return index_array[this.is_active_index];
     }
 
     // NOTE: Have a view for int8 to pass in.
-    set_is_active_index(is_active)
+    set_is_active_index(active_index)
     {
       assert(index_array instanceof Int8Array, "ERROR: Get model index wasnt given int8array")
 
-      return index_array[this.is_active_index] = Number(is_active);
+      return index_array[this.is_active_index] = active_index;
     }
 
     get_matrix()
@@ -766,6 +778,56 @@ export class physics_object
       return this.set_vector3(this.velocity_field_index, data)
     }
 
+    get_parent_matrix()
+    {
+      // TO DO: Magic number
+      let Matrix = new Float32Array(16);
+
+      for (let i = 0; i < 4; i++)
+      {
+        for (let j = 0; j < 4; j++)
+        {
+          Matrix[(i * 4) + j] = transform_array[this.parent_matrix_index + (i * 4) + j];
+        }
+      }
+
+      return Matrix
+    }
+
+    get_parent_matrix_into(Matrix)
+    {
+      for (let i = 0; i < 4; i++)
+      {
+        for (let j = 0; j < 4; j++)
+        {
+          Matrix[(i * 4) + j] = transform_array[this.parent_matrix_index + (i * 4) + j];
+        }
+      }
+    }
+    
+    set_parent_matrix(data)
+    {
+      if (!(transform_array instanceof Float32Array)) {
+        console.log("ERROR: Set vector3 wasnt given float32array");
+        return -1;
+      }
+
+      if (!(data instanceof Float32Array)) {
+        console.log("ERROR: Set vector3 wasnt given data float32array");
+        return -1;
+      }
+
+      for (let i = 0; i < 4; i++)
+      {
+        for (let j = 0; j < 4; j++)
+        {
+          transform_array[this.parent_matrix_index + (i * 4) + j] = data[(i * 4) + j];
+        }
+      }
+
+      return BYTES_OF_MATRIX;
+    }
+
     integrator(force)
     {
         assert(arguments.length === 1);
@@ -865,7 +927,7 @@ export function physics_objects_inegrators()
   {
     const physics_object = physics_objects[i];
   
-    if (physics_object != null && physics_object.get_is_active_index())
+    if (physics_object != null && (physics_object.get_is_active_index() == -1))
     {
       physics_object.integrator(physics_object.get_force_into(tmp_force));
       physics_object.set_force(helper.ZEROS);
@@ -887,19 +949,24 @@ export function check_physics_object_collision(physics_object, min_max, tmp_pos,
 
   for (let i = 0; i < render.AMOUNT_OF_OBJECTS; i++)
   {
-    render.game_object_array[i].get_min_into_struct(min_max);
-    render.game_object_array[i].get_max_into_struct(min_max);
+    const game_object = render.game_object_array[i];
+    game_object.get_min_into_struct(min_max);
+    game_object.get_max_into_struct(min_max);
 
     // console.log("Max: " + min_max.max);
     // console.log("Min: " + min_max.min);
 
     if (constrained_ray_AABB_intersection(arrow_ray, COLLISION_LENGTH_FOR_ARROW, min_max.min, min_max.max))
     {
-      physics_object.set_is_active_index(false);
+      physics_object.set_is_active_index(i);
+      const parent_matrix = game_object.get_matrix();
+      physics_object.set_parent_matrix(parent_matrix);
+      const nu_local = helper.get_new_local_matrix(parent_matrix, physics_object.get_matrix());
+      // Set new local matrix  
+      physics_object.set_matrix(physics_object.parent_matrix_index, nu_local);
     }
   }
 } 
-
 
 export function create_physics_matrixs(device, sizet)
 {

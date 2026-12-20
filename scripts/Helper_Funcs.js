@@ -860,6 +860,15 @@ export function transpose_matrix(m)
   return r;
 }
 
+export function get_new_local_matrix(parent_matrix, child_matrix)
+{
+  assert(arguments.length == 2, "arg num wrong");
+
+  const inv_parent = inverse_matrix(parent_matrix);
+
+  return multiply_float32_matrices(inv_parent, child_matrix);
+}
+
 export function get_vertex_buffer_from_decoded_obj(decodedObj) {
   const vertexPositionBuffer = decodedObj[0];
   const textureCoordBuffer = decodedObj[1];

@@ -824,12 +824,30 @@ function assign_physics_matrixs(device, viewMatix, perMatrix, PHYSICS_OBJECTS_TO
 
     if (physics_object != null)
     {
-      let worldMatrix = physics_object.get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
+      if (physics_object.get_is_active_index() == -1)
+      {
+        const worldMatrix = physics_object.get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
 
-      device.queue.writeBuffer(Mats, i * sizet + 0, worldMatrix);
-      device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix);
-      device.queue.writeBuffer(Mats, i * sizet + matrixSize * 2, perMatrix);
-      device.queue.writeBuffer(Mats, i * sizet + matrixSize * 3, controls.cam_pos);
+        device.queue.writeBuffer(Mats, i * sizet + 0, worldMatrix);
+        device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix);
+        device.queue.writeBuffer(Mats, i * sizet + matrixSize * 2, perMatrix);
+        device.queue.writeBuffer(Mats, i * sizet + matrixSize * 3, controls.cam_pos);
+      }
+      else
+      {
+        // TO DO: TMP MEM
+        
+        let tmp_Parent_World_Matrix = new Float32Array(4 * 4);
+        const worldMatrix = physics_object.get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
+        const active_index = physics_object.get_is_active_index();
+        const parent_matrix = game_object_array[active_index].get_world_matrix(tmp_Parent_World_Matrix, tmp_pos, tmp_rot);
+        const nu_world_matrix = helper.multiply_float32_matrices(parent_matrix, worldMatrix)
+
+        device.queue.writeBuffer(Mats, i * sizet + 0, nu_world_matrix);
+        device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix);
+        device.queue.writeBuffer(Mats, i * sizet + matrixSize * 2, perMatrix);
+        device.queue.writeBuffer(Mats, i * sizet + matrixSize * 3, controls.cam_pos);
+      }
     }
   }
 }
