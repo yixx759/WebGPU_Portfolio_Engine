@@ -866,7 +866,7 @@ export function get_new_local_matrix(parent_matrix, child_matrix)
 
   const inv_parent = inverse_matrix(parent_matrix);
 
-  return multiply_float32_matrices(inv_parent, child_matrix);
+  return multiply_float32_matrices(child_matrix, inv_parent);
 }
 
 export function get_vertex_buffer_from_decoded_obj(decodedObj) {

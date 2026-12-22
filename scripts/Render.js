@@ -836,13 +836,13 @@ function assign_physics_matrixs(device, viewMatix, perMatrix, PHYSICS_OBJECTS_TO
       else
       {
         // TO DO: TMP MEM
-        
+        // TO DO: CHECK DIRTY BIT BEFORE READING FROM OBJ AGAIN.
         let tmp_Parent_World_Matrix = new Float32Array(4 * 4);
-        const worldMatrix = physics_object.get_world_matrix(tmp_World_Matrix, tmp_pos, tmp_rot);
+        const worldMatrix = physics_object.get_matrix();
         const active_index = physics_object.get_is_active_index();
         const parent_matrix = game_object_array[active_index].get_world_matrix(tmp_Parent_World_Matrix, tmp_pos, tmp_rot);
-        const nu_world_matrix = helper.multiply_float32_matrices(parent_matrix, worldMatrix)
-
+        const nu_world_matrix = helper.multiply_float32_matrices(worldMatrix, parent_matrix);
+    
         device.queue.writeBuffer(Mats, i * sizet + 0, nu_world_matrix);
         device.queue.writeBuffer(Mats, i * sizet + matrixSize, viewMatix);
         device.queue.writeBuffer(Mats, i * sizet + matrixSize * 2, perMatrix);

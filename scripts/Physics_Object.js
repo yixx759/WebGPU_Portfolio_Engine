@@ -91,6 +91,8 @@ function add_matrix_element(index)
   return index
 }
 
+// TO DO: Generalize this
+
 let INDEX_OFFSET_INTO_VERTEX_INDEX = 0;
 let INDEX_OFFSET_INTO_TEXTURE_INDEX = 1;
 let INDEX_OFFSET_INTO_POSITION = 2;
@@ -103,7 +105,7 @@ let INDEX_OFFSET_INTO_VELOCITY = 8;
 let INDEX_OFFSET_INTO_MASS = 9;
 let INDEX_OFFSET_INTO_FORCE = 10;
 let INDEX_OFFSET_INTO_IS_ACTIVE_FLAG = 11;
-let INDEX_OFFSET_INTO_PARENT_MATRIX = 11;
+let INDEX_OFFSET_INTO_PARENT_MATRIX = 12;
 
 function add_element_to_struct(nu_index, offset)
 { 
@@ -959,14 +961,40 @@ export function check_physics_object_collision(physics_object, min_max, tmp_pos,
     if (constrained_ray_AABB_intersection(arrow_ray, COLLISION_LENGTH_FOR_ARROW, min_max.min, min_max.max))
     {
       physics_object.set_is_active_index(i);
+
       const parent_matrix = game_object.get_matrix();
       physics_object.set_parent_matrix(parent_matrix);
       const nu_local = helper.get_new_local_matrix(parent_matrix, physics_object.get_matrix());
       // Set new local matrix  
-      physics_object.set_matrix(physics_object.parent_matrix_index, nu_local);
+      physics_object.set_matrix(physics_object.matrix_index, nu_local);
+
     }
   }
 } 
+
+export function assert_same_world(before, after, epsilon = 1e-4)
+{
+  let max_diff = 0;
+
+  for (let i = 0; i < 16; i++)
+  {
+    const diff = Math.abs(before[i] - after[i]);
+    // NaN must fail too
+    if (Number.isNaN(diff)) max_diff = Infinity;
+    else max_diff = Math.max(max_diff, diff);
+  }
+
+  const passed = max_diff <= epsilon;
+
+  console.log(passed ? "PASS" : "FAIL", "max diff:", max_diff);
+  if (!passed)
+  {
+    console.log("before:", Array.from(before));
+    console.log("after: ", Array.from(after));
+  }
+
+  return passed;
+}
 
 export function create_physics_matrixs(device, sizet)
 {
