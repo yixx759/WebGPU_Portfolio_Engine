@@ -84,7 +84,7 @@ fn eval_SH_rep(coeffs : array<f32, TOTAL_COEFF * COLOR_CHANNELS>, d : vec3f, off
   return total;
 }
 
-
+// TO DO: SPLit world from rest of these as they are shared vals.
 struct MATS {
   World : mat4x4f,
   View : mat4x4f,
@@ -92,6 +92,7 @@ struct MATS {
   cam_pos : vec4f,
 }
 
+// TO DO: THis wont change ever make sure javas acocunts for this
 struct PARAM {
   ROUGHNESS: f32,
   ROUGHNESS_SQUARED: f32, // ROUGHNESS * ROUGHNESS

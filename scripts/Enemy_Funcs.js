@@ -12,6 +12,7 @@ let enemy_list = new Array(enemy_list_length).fill(null);
 let enemy_patrol_point_index_list = new Array(enemy_list_length).fill(null);
 let enemy_patrol_list = new Array(enemy_list_length).fill(null);
 let enemy_chasing = new Array(enemy_list_length).fill(false);
+let enemy_chase_time = new Float32Array(enemy_list_length).fill(0);
 let enemy_attack_times = new Float32Array(enemy_list_length).fill(0);
 export let enemy_list_index = 0;
 
@@ -33,6 +34,8 @@ const ENEMY_ATTACK_TIME = 2;
 const ENEMY_ATTACK_VALUE = 50;
 const DISTANCE_TO_ATTACK = 20;
 const FOV_OF_ENEMY_ATTACK = helper.get_fov_radians_from_degrees(90);
+
+const ENEMY_CHASE_TIME = 4;
 
 const NORM_VECTOR_MAG_COMPARE_VALUE = 1 + 1e-6;
 
@@ -169,13 +172,28 @@ export function move_enemys_towards_target()
     for (let i = 0; i < enemy_list_index; i++)
     {   
         const enemy = enemy_list[i];
+
         chase_player = is_chase_player(enemy, controls.cam_pos);
 
-        if (chase_player)
+        if (chase_player || enemy_chasing[i])
         {
             // TO DO: CALC LENGHT NOW
             move_towards_target(enemy_list[i], controls.cam_pos);
             is_attack(i, enemy_list[i], controls.cam_pos);
+            enemy_chase_time[i] += time_step.DT;
+            console.log("TIME ELAPESED: " + enemy_chase_time[i]);
+
+            if (chase_player)
+            {
+                enemy_chasing[i] = true;
+                enemy_chase_time[i] = 0;
+            }
+
+            if (enemy_chase_time[i] > ENEMY_CHASE_TIME)
+            {
+                enemy_chasing[i] = false;
+                enemy_chase_time[i] = 0;
+            }
         }
         else
         {
