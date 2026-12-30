@@ -18,6 +18,7 @@ import * as enemy_funcs from './Enemy_Funcs.js';
 import * as debug_rays from './Debug_Rays.js';
 import * as time_step from './Time_Step.js'
 import * as physics_objects from './Physics_Object.js'
+import * as animation_funcs from './Animation_Funcs.js'
 import assert from './Assert.js';
 
 const clear_color = { r: 0.0, g: 0.5, b: 1.0, a: 1.0 };
@@ -56,9 +57,15 @@ export function debugLog(...args) {
 
 export let AMOUNT_OF_OBJECTS = 2 + 6;
 
+// TO DO: REMVE BELOW
+const DURATION_MS = 1000;
+const startTime = performance.now();
+
 export let game_object_array = [];
 
 let model_array = [];
+
+let anim_model_array = [];
 
 export let coeffs = new Float32Array(sh_funcs.TOTAL_COEFF * 3);
 
@@ -91,6 +98,8 @@ const player_collider = new Float32Array([1, 2, 1, 0]);
 
 // Vertex and fragment shaders
 const shader_code = await helper.load_shader("./shaders/burley-test.wgsl");
+
+const anim_shader_code = await helper.load_shader("./shaders/burley_animated.wgsl")
 
 let collider_shader_debug_code;
 
@@ -136,6 +145,12 @@ async function init() {
 
   helper.error_check(shaderModule);
 
+  const anim_shader_module = device.createShaderModule({
+    code: anim_shader_code
+  })
+
+  helper.error_check(anim_shader_module)
+
   let collider_shader_debug_module;
  
   if (DEBUG_MODE){
@@ -166,6 +181,12 @@ async function init() {
   helper.error_check(tex);
   let view1 = tex.createView(); 
   helper.error_check(view1);
+
+  const first_frame_model = await model_parser.add_model_to_anim_array('resources/models/horse-gallop-01.obj', anim_model_array);
+  const second_frame_model = await model_parser.add_model_to_anim_array('resources/models/horse-gallop-02.obj', anim_model_array);
+
+  // TO DO: THIS IS TEMP BUT MAKE BETTER
+  let float_32_anim_model_array = new Float32Array(anim_model_array);
 
   const MODEL_CUBE_INDEX = await model_parser.add_model_to_array('resources/models/cube.obj', model_array);
   const MODEL_BUNNY_INDEX = await model_parser.add_model_to_array('resources/models/Bunny.obj', model_array);
@@ -202,6 +223,24 @@ async function init() {
   }
  
   }
+
+  const instance_buffer = device.createBuffer({
+    size: animation_funcs.instanceData.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  
+
+  const vertexBuffer_anim = device.createBuffer({
+        size: float_32_anim_model_array.byteLength, 
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+
+  animation_funcs.setInstance(0, 0, 1, 0, first_frame_model/8);
+  
+  device.queue.writeBuffer(instance_buffer, 0, animation_funcs.instanceData);
+  
+  device.queue.writeBuffer(vertexBuffer_anim, 0, float_32_anim_model_array, 0, float_32_anim_model_array.length);
+
 
   const vertex_buffers = [{
     attributes: [
@@ -256,9 +295,21 @@ async function init() {
 }
 
   const group0Layout = device.createBindGroupLayout({
+    label: "NORMAL - Group 0 Layout",
     entries: [
         { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" }},
         { binding: 1, visibility:  GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } }
+      ],
+  label: "bind group 0",
+  });
+
+    const group0Layout_anim = device.createBindGroupLayout({
+    label: "ANimated - Group 0 Layout",
+    entries: [
+        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" }},
+        { binding: 1, visibility:  GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" }},
+        { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" }},
       ],
   label: "bind group 0",
   });
@@ -304,6 +355,7 @@ async function init() {
         format: "depth24plus",
     },
     layout: device.createPipelineLayout({
+    label: "Static - Bind Group 0 layout",
     bindGroupLayouts: [
       group0Layout, // for mats
       group1Layout,  // for sampler + texture
@@ -351,6 +403,7 @@ if (DEBUG_MODE) {
         format: "depth24plus",
     },
     layout: device.createPipelineLayout({
+    label: "collider - Bind Group 0 layout",
     bindGroupLayouts: [
       group0Layout, // for mats
     ]
@@ -368,6 +421,40 @@ if (DEBUG_MODE)
 {
   collider_renderDebugPipeline = device.createRenderPipeline(collider_pipelineDebugDescriptor);
 }
+
+const pipelineDescriptor_anim = {
+  label: "ANIMATED - Render Pipeline",
+  vertex: {
+    module: anim_shader_module,
+    entryPoint: 'vertex_main',
+    buffers: []
+  },
+  fragment: {
+    module: anim_shader_module,
+    entryPoint: 'fragment_main',
+    targets: [{
+      format: navigator.gpu.getPreferredCanvasFormat()
+    }]
+  },
+  primitive: {
+    topology: 'triangle-list',
+  },
+  depthStencil: {
+      depthWriteEnabled: true,
+      depthCompare: "less",
+      format: "depth24plus",
+  },
+  layout: device.createPipelineLayout({
+  label: "ANIMATED - Bind Group 0 layout",
+  bindGroupLayouts: [
+    group0Layout_anim, // for mats
+    group1Layout,  // for sampler + texture
+    group2Layout  // for Lights
+  ]
+  })
+};
+
+const renderPipeline_anim = device.createRenderPipeline(pipelineDescriptor_anim);
 
 // Matrixs
 const IDENTITY = new Float32Array([
@@ -457,6 +544,29 @@ for (let i = 0; i < AMOUNT_OF_OBJECTS; i++ ) {
       });
   }
 }
+
+const bindGroup_anim = device.createBindGroup({
+label: "ANIMATED - Bind Group 0",
+layout: group0Layout_anim,
+entries: [
+    {binding: 0, resource: {
+      buffer: Mats,
+      offset: sizet * 10
+    }},
+    {binding: 1, resource: {
+      buffer: BRDF_PARAMS,
+      offset: object_info.SIZE_OF_BRDF_PARAMS_BYTES * 1
+    }},
+    {binding: 2, resource: {
+      buffer: instance_buffer,
+      offset: 0
+    }},
+    {binding: 3, resource: {
+      buffer: vertexBuffer_anim,
+      offset: 0
+    }},
+],
+});
 
 physics_objects.create_physics_matrixs(device, sizet);
 physics_objects.create_physics_bind_groups(device, renderPipeline, sizet, BRDF_PARAMS);
@@ -778,7 +888,19 @@ function render() {
       pass_encoder.draw(model_array[vert_index].length / 8);
     }
   }
- 
+
+  const elapsed = performance.now() - startTime;
+  const t = (elapsed % DURATION_MS) / DURATION_MS;
+
+  animation_funcs.setInstance(0, 0, 1, t, first_frame_model/8);
+  device.queue.writeBuffer(instance_buffer, 0, animation_funcs.instanceData);
+
+  pass_encoder.setPipeline(renderPipeline_anim);
+  pass_encoder.setBindGroup(0, bindGroup_anim);
+  pass_encoder.setBindGroup(1, bindGroupTexArray[0]);
+  //pass_encoder.draw(400);  
+  pass_encoder.draw(first_frame_model / 8);
+
   // TO DO: Generalize this
   if (debug_utils.SHOW_COLLIDER)
   {
@@ -790,7 +912,7 @@ function render() {
 
   if (DEBUG_LOGS)
   {
-    debug_rays.render_lines(pass_encoder);
+    debug_rays.render_lines(pass_encoder, bindGroupArray[0]);
   }
   
   pass_encoder.end();

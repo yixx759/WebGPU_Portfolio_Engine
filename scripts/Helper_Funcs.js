@@ -869,6 +869,8 @@ export function get_new_local_matrix(parent_matrix, child_matrix)
   return multiply_float32_matrices(child_matrix, inv_parent);
 }
 
+// TO DO: THis sucks genralize
+
 export function get_vertex_buffer_from_decoded_obj(decodedObj) {
   const vertexPositionBuffer = decodedObj[0];
   const textureCoordBuffer = decodedObj[1];
@@ -959,10 +961,61 @@ export function get_vertex_buffer_from_decoded_obj(decodedObj) {
 
     //console.log( textureCoordBuffer[faceVertPos0]);
   //print test
-}
-
+  }
 
   return outputVertexBuffer;
+}
+
+export function get_vertex_buffer_from_decoded_obj_no_vt(decodedObj) {
+
+    const vertexPositionBuffer = decodedObj[0];
+    const normalBuffer = decodedObj[1];
+    const faceIndexBuffer = decodedObj[2];
+
+    // 6 output vertices per quad, 8 floats per vertex.
+    const vertexCount = (faceIndexBuffer.length / 12) * 3;
+
+    const outputVertexBuffer = new Float32Array(vertexCount * 8);
+
+    function writeVertex(vertexIndex, positionIndex, normalIndex) {
+
+        const offset = vertexIndex * 8;
+
+        outputVertexBuffer[offset]     = vertexPositionBuffer[positionIndex];
+        outputVertexBuffer[offset + 1] = vertexPositionBuffer[positionIndex + 1];
+        outputVertexBuffer[offset + 2] = vertexPositionBuffer[positionIndex + 2];
+        outputVertexBuffer[offset + 3] = 0.0;
+
+        outputVertexBuffer[offset + 4] = normalBuffer[normalIndex];
+        outputVertexBuffer[offset + 5] = normalBuffer[normalIndex + 1];
+        outputVertexBuffer[offset + 6] = normalBuffer[normalIndex + 2];
+        outputVertexBuffer[offset + 7] = 0.0;
+    }
+
+    let vertexIndex = 0;
+
+    for (let i = 0; i < faceIndexBuffer.length; i += 12) {
+
+        const faceVertPos0 = (faceIndexBuffer[i] - 1) * 3;
+        const faceVertPos1 = (faceIndexBuffer[i + 3] - 1) * 3;
+        const faceVertPos2 = (faceIndexBuffer[i + 6] - 1) * 3;
+
+        const faceNormal0 = (faceIndexBuffer[i + 2] - 1) * 3;
+        const faceNormal1 = (faceIndexBuffer[i + 5] - 1) * 3;
+        const faceNormal2 = (faceIndexBuffer[i + 8] - 1) * 3;
+
+        // Triangle 1
+        writeVertex(vertexIndex++, faceVertPos0, faceNormal0);
+        writeVertex(vertexIndex++, faceVertPos1, faceNormal1);
+        writeVertex(vertexIndex++, faceVertPos2, faceNormal2);
+
+        // // Triangle 2
+        // writeVertex(vertexIndex++, faceVertPos1, faceNormal1);
+        // writeVertex(vertexIndex++, faceVertPos2, faceNormal2);
+        // writeVertex(vertexIndex++, faceVertPos3, faceNormal3);
+    }
+
+    return outputVertexBuffer;
 }
 
 export async function load_image_bitmap(url) {

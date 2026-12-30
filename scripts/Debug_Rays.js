@@ -104,9 +104,10 @@ export function new_ray_pos(pos1, pos2, colour_red_enabled)
   NEWEST_RAY = (NEWEST_RAY + 1) & (32 - 1);
 }
 
-export function render_lines(passEncoder)
+export function render_lines(passEncoder, bind_group_0)
 {
   passEncoder.setPipeline(render_debug_pipeline);
+  passEncoder.setBindGroup(0, bind_group_0);
   passEncoder.setVertexBuffer(0, vertex_debug_buffer, 0, SIZE_OF_RAYS * NUMBER_OF_RAYS_POOL);
   passEncoder.draw(2 * NUMBER_OF_RAYS_POOL);
 }

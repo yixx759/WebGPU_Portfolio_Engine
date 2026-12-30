@@ -1,4 +1,4 @@
-import { parceObjFile } from './Obj_Parser.js';
+import { parce_obj_file_no_vt, parceObjFile } from './Obj_Parser.js';
 import * as helper from './Helper_Funcs.js';
 import * as render from './Render.js';
 import assert ,{ assert_no_NaN_array } from './Assert.js';
@@ -9,6 +9,22 @@ let last_index = 0;
 
 export let length_of_models = [];
 export let start_index = [];
+
+export async function add_model_to_anim_array(model_name, Model_Array)
+{
+    const Decoded_Obj_Data = await parce_obj_file_no_vt(model_name);
+
+    const Verticies_From_Obj = helper.get_vertex_buffer_from_decoded_obj_no_vt(Decoded_Obj_Data);
+
+    const last_index = Verticies_From_Obj.length;
+
+    for (let i = 0; i < Verticies_From_Obj.length; i++)
+    {
+        Model_Array.push(Verticies_From_Obj[i]);
+    }
+
+    return last_index 
+}
 
 export async function add_model_to_array(model_name, Model_Array)
 {
@@ -64,7 +80,6 @@ export function get_max_verts(Model_Array)
 
   return max_verts
 }
-
 
 export async function add_texture(device, file_name, texture_array)
 {

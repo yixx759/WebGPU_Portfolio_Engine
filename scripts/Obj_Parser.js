@@ -103,7 +103,8 @@ function parseNumbers(inputArray, index, outputArray, arrayIndex) {
       case (CONST_END_OF_LINE):
         --index;
       case (CONST_SPACE):
-        outputArray[arrayIndex++] = sign * result;
+        if (char == CONST_END_OF_LINE || inputArray[index - 1] != CONST_SPACE)
+          outputArray[arrayIndex++] = sign * result;
         result = 0.0;
         sign = 1;
         isDecimal = false;
@@ -233,3 +234,24 @@ function countLinesOfType(objBytes, totalObjBytes, modelInfoType) {
   return [total, startIndex];
 }
 
+// TO DO: RENAME ME
+
+export async function parce_obj_file_no_vt(url)
+{
+  const res = await fetch(url);
+  const buffer = await (await res.blob()).arrayBuffer();
+  const objBytes = new Uint8Array(buffer);
+  const totalObjBytes = objBytes.length;
+  var index = 0;
+  var vInfo = countLinesOfType(objBytes, totalObjBytes, CONST_V_SPACE);
+  var vnInfo = countLinesOfType(objBytes, totalObjBytes, CONST_V_N);
+  var fInfo = countLinesOfType(objBytes, totalObjBytes, CONST_F_SPACE);
+
+  const vShit = getInfoOfType(objBytes, vInfo, V_TYPE);
+  const vnShit = getInfoOfType(objBytes, vnInfo, VN_TYPE);
+  const fShit = getInfoOfType(objBytes, fInfo, F_TYPE)
+
+  // This currently dosnt handle 3 sets of f only 4.
+  return [vShit, vnShit, fShit];
+
+}
