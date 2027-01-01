@@ -1042,6 +1042,11 @@ export async function load_shader(url) {
     return await response.text();
 }
 
+export async function load_json(url) {
+    const response = await fetch(url);
+    return await response.text();
+}
+
 export function is_undefined(x)
 {
   if (x === undefined)

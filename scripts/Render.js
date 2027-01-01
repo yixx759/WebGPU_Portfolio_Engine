@@ -19,6 +19,7 @@ import * as debug_rays from './Debug_Rays.js';
 import * as time_step from './Time_Step.js'
 import * as physics_objects from './Physics_Object.js'
 import * as animation_funcs from './Animation_Funcs.js'
+import * as text_funcs from './Text_Funcs.js'
 import assert from './Assert.js';
 
 const clear_color = { r: 0.0, g: 0.5, b: 1.0, a: 1.0 };
@@ -122,6 +123,8 @@ export function switch_debug_mode()
 
 async function init() {
 
+  await text_funcs.load_text_atals();
+
   if (DEBUG_MODE && !debug_mode_changed)
   {
     debug_mode_changed = true;
@@ -188,6 +191,34 @@ async function init() {
   // TO DO: THIS IS TEMP BUT MAKE BETTER
   let float_32_anim_model_array = new Float32Array(anim_model_array);
 
+  const instance_buffer = device.createBuffer({
+    size: animation_funcs.instanceData.byteLength,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  
+
+  const vertexBuffer_anim = device.createBuffer({
+        size: float_32_anim_model_array.byteLength, 
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+
+  animation_funcs.setInstance(0, 0, 1, 0, first_frame_model/8);
+  
+  device.queue.writeBuffer(instance_buffer, 0, animation_funcs.instanceData);
+  
+  device.queue.writeBuffer(vertexBuffer_anim, 0, float_32_anim_model_array, 0, float_32_anim_model_array.length);
+
+  const group0Layout_anim = device.createBindGroupLayout({
+    label: "ANimated - Group 0 Layout",
+    entries: [
+        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" }},
+        { binding: 1, visibility:  GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
+        { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" }},
+        { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" }},
+      ],
+  label: "bind group 0",
+  });
+
   const MODEL_CUBE_INDEX = await model_parser.add_model_to_array('resources/models/cube.obj', model_array);
   const MODEL_BUNNY_INDEX = await model_parser.add_model_to_array('resources/models/Bunny.obj', model_array);
   const MODEL_WALL_INDEX = await model_parser.add_model_to_array('resources/models/wall.obj', model_array);
@@ -223,24 +254,6 @@ async function init() {
   }
  
   }
-
-  const instance_buffer = device.createBuffer({
-    size: animation_funcs.instanceData.byteLength,
-    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-  });
-  
-
-  const vertexBuffer_anim = device.createBuffer({
-        size: float_32_anim_model_array.byteLength, 
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
-      });
-
-  animation_funcs.setInstance(0, 0, 1, 0, first_frame_model/8);
-  
-  device.queue.writeBuffer(instance_buffer, 0, animation_funcs.instanceData);
-  
-  device.queue.writeBuffer(vertexBuffer_anim, 0, float_32_anim_model_array, 0, float_32_anim_model_array.length);
-
 
   const vertex_buffers = [{
     attributes: [
@@ -303,16 +316,6 @@ async function init() {
   label: "bind group 0",
   });
 
-    const group0Layout_anim = device.createBindGroupLayout({
-    label: "ANimated - Group 0 Layout",
-    entries: [
-        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: "uniform" }},
-        { binding: 1, visibility:  GPUShaderStage.FRAGMENT, buffer: { type: "uniform" } },
-        { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" }},
-        { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: { type: "read-only-storage" }},
-      ],
-  label: "bind group 0",
-  });
 
   const group1Layout = device.createBindGroupLayout({
     entries: [
